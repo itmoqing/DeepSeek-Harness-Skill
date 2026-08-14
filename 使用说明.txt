@@ -1,0 +1,31 @@
+﻿====================================================
+        DeepSeek Harness 文件夹导航
+====================================================
+
+本文件夹已分类整理，各子目录用途如下：
+
+【scripts\】程序脚本（一般不用手动打开）
+  - DeepSeek Harness 一键启动.bat   双击启动服务并打开页面
+  - DeepSeek Harness 一键安装.bat   安装 / 修复
+  - dsh-launch.ps1 / dsh-install.ps1  启动/安装逻辑
+  - dsh-send.ps1 / 给DeepSeek发消息.bat  发送桥（agent → DeepSeek 页面）
+
+【docs\】操作说明（需要时打开看）
+  - 使用步骤.txt                     完整使用流程（先看这个）
+  - 告诉agent怎么控制DeepSeek.txt    粘贴给 Codex / Claude 的协作协议
+
+【mailbox\】通信信箱（agent 和 DeepSeek 之间的消息文件，一般不用手动动）
+  - 给codex的消息.txt   收件箱（DeepSeek → agent）
+  - codex的回复.txt     发件箱（agent → DeepSeek）
+
+【skill\】技能
+  - deepseek-harness-control\  Codex / Claude 自动加载的协作技能
+
+【assets\】图标素材
+  - deepseek.ico / OIP-C.webp
+
+----------------------------------------------------
+日常使用只要记住一句话：
+  双击桌面上的「DeepSeek Harness 一键启动」→ 页面打开 → 直接用。
+其他文件平时都不需要碰。
+====================================================

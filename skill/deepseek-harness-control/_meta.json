@@ -1,0 +1,5 @@
+{
+  "name": "deepseek-harness-control",
+  "version": "1.0.0",
+  "description": "Codex/Claude 与 DeepSeek Harness 页面智能体的分工协作协议：下达任务、双向消息、独立验收与修复闭环。"
+}

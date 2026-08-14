@@ -1,0 +1,98 @@
+﻿====================================================
+        DeepSeek Harness 使用步骤
+====================================================
+
+【这套东西是什么】
+1. DeepSeek Harness：一个跑在网页里的 AI 智能体（本文件夹配套的启动器）。
+2. 双向桥：让 Codex CLI / Claude Code 能和你（DeepSeek 页面智能体）互相发消息、分工干活。
+   - agent 负责下达任务、独立验收；
+   - DeepSeek 负责实际修改代码。
+
+----------------------------------------------------
+一、日常启动（每次用电脑）
+----------------------------------------------------
+1. 双击桌面上的「DeepSeek Harness 一键启动」（快捷方式）
+   → 服务没开会自动启动，然后用 Chrome 打开页面（http://127.0.0.1:3080）。
+2. 弹出的黑色窗口（标题「DeepSeek Harness 服务」）别关，关了就停了；停了再双击一次即可。
+3. 页面打开后，直接在里面和智能体对话（实时流式显示）。
+
+----------------------------------------------------
+二、重装 / 修复
+----------------------------------------------------
+双击「DeepSeek Harness 一键安装」（快捷方式，或 scripts 目录里的 .bat）
+→ 自动检查 git/node/pnpm、装依赖、构建。
+（正常情况不用点，只有出问题或换电脑时才用。）
+
+----------------------------------------------------
+三、让 Codex / Claude 和 DeepSeek 分工协作
+----------------------------------------------------
+【第一次使用】
+1. 新开一个 codex（或 Claude Code）窗口。
+2. 把 docs 里的「告诉agent怎么控制DeepSeek.txt」全文粘贴给它；
+   或者直接用已装好的技能（见第四节），不用粘贴。
+
+【agent → DeepSeek 发任务】
+agent 会把需求扩展成详细 prompt 并执行：
+powershell -NoProfile -ExecutionPolicy Bypass -File "<DSH文件夹>\scripts\dsh-send.ps1" "详细任务和验收指标" -Workspace "当前项目目录" -Wait
+（<DSH文件夹> = 本文件夹实际路径；端口/用户名自动适配，不用改）
+
+【双向消息】
+- DeepSeek 干完活 → 结果写在 mailbox\给codex的消息.txt → agent 回复你前会先读它。
+- agent 要补充说明 → 写进 mailbox\codex的回复.txt → DeepSeek 读取后显示在页面里。
+
+【验收闭环】（agent 自动执行）
+独立检查源码/git diff/构建结果/未提交改动 → 有问题重新派任务 → 循环直到验收通过。
+用户原有未提交改动不会被重置/覆盖/提交。
+
+----------------------------------------------------
+四、技能（skill，自动加载，不用每次粘贴）
+----------------------------------------------------
+技能名：deepseek-harness-control（位于本文件夹 skill\ 子目录）
+已安装位置：
+  Codex:      C:\Users\你的用户名\.codex\skills\deepseek-harness-control\
+  Claude Code: C:\Users\你的用户名\.claude\skills\deepseek-harness-control\
+用法：新开会话后直接说「让 DeepSeek 修 xxx」，agent 会自动按技能协议执行。
+
+----------------------------------------------------
+五、换新电脑
+----------------------------------------------------
+1. 把整个「DeepSeek Harness」文件夹（或桌面的「DeepSeek Harness 便携包.zip」）拷过去。
+2. 新电脑装好：git、Node.js、pnpm；再装 Codex 或 Claude Code 并登录。
+3. 双击 scripts 目录里的「DeepSeek Harness 一键安装.bat」→ 再双击「DeepSeek Harness 一键启动.bat」。
+4. 把「skill\deepseek-harness-control」文件夹拷到新电脑的
+   ~/.codex/skills/ 和 ~/.claude/skills/ 下（或直接粘贴 docs 里的「告诉agent怎么控制DeepSeek.txt」）。
+5. 完事，开始用。
+
+----------------------------------------------------
+六、文件结构
+----------------------------------------------------
+使用说明.txt（本文件在根目录）          总导航
+scripts\                                 程序脚本
+  ├ DeepSeek Harness 一键启动.bat       启动服务并打开页面
+  ├ DeepSeek Harness 一键安装.bat       安装/修复
+  ├ dsh-launch.ps1 / dsh-install.ps1    启动/安装逻辑
+  ├ dsh-send.ps1                        发送桥（agent → DeepSeek 页面）
+  └ 给DeepSeek发消息.bat                发送桥包装
+docs\                                    操作说明
+  ├ 使用步骤.txt（本文件）
+  └ 告诉agent怎么控制DeepSeek.txt       协议说明（粘贴给 agent 用）
+mailbox\                                 通信信箱
+  ├ 给codex的消息.txt                   收件箱（DeepSeek → agent）
+  └ codex的回复.txt                     发件箱（agent → DeepSeek）
+skill\deepseek-harness-control\          技能（自动加载）
+assets\                                  图标素材
+  ├ deepseek.ico
+  └ OIP-C.webp
+
+----------------------------------------------------
+七、常见问题
+----------------------------------------------------
+Q: 页面打不开？
+A: 确认「DeepSeek Harness 服务」窗口还在；再双击一次「一键启动」。
+Q: 提示找不到服务端口？
+A: 脚本会自动扫描本机端口找 Harness 页面；先确认页面确实开着。
+Q: agent 发消息显示乱码？
+A: 脚本已按 UTF-8 处理；检查命令里的路径是否替换成了实际路径。
+Q: 智能体正忙？
+A: 消息会排队，等它忙完自动处理。
+====================================================

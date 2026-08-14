@@ -1,0 +1,11 @@
+# 用户个人文件
+api.zip
+
+# 信箱对话内容（隐私，不上传）
+mailbox/
+
+# Windows 快捷方式
+*.lnk
+
+# 便携包
+DeepSeek Harness 便携包.zip

@@ -1,4 +1,8 @@
-﻿# DeepSeek Harness 协作工具集
+﻿# DeepSeek Harness 协作工具集（dsh 插件）
+
+> **话题 / Topics**：`#dsh插件` `#dsh-plugin` `#deepseek-harness` `#codex` `#claude-code`
+
+**定位**：DeepSeek Harness（dsh）的**配套插件式辅助工具**——不是修改 dsh 内核，而是在 dsh 页面智能体之上叠加一层「Codex/Claude 协作协议」：启动器、双向发送桥、通信信箱、可自动加载的协作技能。
 
 让 **Codex / Claude Code** 与 **DeepSeek Harness 页面智能体** 双向协作的开发工具集：agent 负责下达详细任务并独立验收，DeepSeek 负责所有实际修改，通过本地发送桥和文件信箱双向通信，循环修复直到验收通过。
 

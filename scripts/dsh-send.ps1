@@ -61,6 +61,36 @@ function Invoke-Rpc {
     return ($content | ConvertFrom-Json).result
 }
 
+# ===== 自动回执：-Wait 取得本次回复后，把带时间戳/会话 ID/完整正文的记录追加进收件箱 =====
+function Write-AutoReceipt {
+    param(
+        [string]$SessionId,
+        [string]$Reply
+    )
+    # 收件箱固定位于 scripts 上一级的 mailbox 目录（随 DSH 文件夹一起拷贝，路径自适应）
+    $inboxDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'mailbox'
+    $inboxPath = Join-Path $inboxDir '给codex的消息.txt'
+    try {
+        if (-not (Test-Path $inboxDir)) { New-Item -ItemType Directory -Force -Path $inboxDir | Out-Null }
+        $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+        $sep = '========================================'
+        # 换行用 LF（与现有收件箱一致）；UTF-8 无 BOM，保证中文可读
+        $record = "`n$sep`n[$stamp] 来自 DeepSeek 页面智能体的回复（会话: $SessionId）【自动回执】：`n$Reply`n$sep`n"
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        if (-not (Test-Path $inboxPath)) {
+            # 收件箱文件不存在时先建立带说明的头部，再追加记录
+            $header = "【DeepSeek → codex 收件箱】`n（自动回执由 dsh-send.ps1 的 -Wait 流程生成，UTF-8）`n"
+            [System.IO.File]::WriteAllText($inboxPath, $header, $utf8)
+        }
+        [System.IO.File]::AppendAllText($inboxPath, $record, $utf8)
+        Write-Host "[自动回执] 本次回复已追加到收件箱: $inboxPath" -ForegroundColor Green
+    }
+    catch {
+        # 写入失败只告警，绝不掩盖或中断上面已经显示的回复
+        Write-Host "[警告] 自动回执写入失败（不影响上面已显示的回复）: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 # ===== 解析目标会话 =====
 if (-not $SessionId) {
     $sessionsRoot = Join-Path $env:USERPROFILE '.dsh\sessions'
@@ -126,6 +156,23 @@ if (-not $SessionId) {
 }
 
 # ===== 发送消息 =====
+# -Wait 时先快照当前历史最大 seq：之后只把 seq 更大的新事件当作"本次调用"产生的回复，
+# 保证回执至多一条、且不会把会话历史里的旧回复误当成本次回执。
+# $snapshotOk 标记快照是否成功：只有快照成功且找到严格晚于快照的新回复时才允许写自动回执。
+$beforeSeq = $null
+$snapshotOk = $false
+if ($Wait) {
+    try {
+        $snap = Invoke-Rpc 'session.history' @{ sessionId = $SessionId; maxMessages = 500 }
+        $beforeSeq = ($snap.value.events | ForEach-Object { [long]$_.event.seq } | Measure-Object -Maximum).Maximum
+        # RPC 成功即快照成功（新会话尚无事件时 $beforeSeq 为 $null，属正常情况）
+        $snapshotOk = $true
+    }
+    catch {
+        $beforeSeq = $null
+        $snapshotOk = $false
+    }
+}
 $res = Invoke-Rpc 'session.prompt' @{
     sessionId = $SessionId
     mode      = 'queue'
@@ -154,14 +201,36 @@ if ($Wait) {
         exit 1
     }
 
-    $hist = Invoke-Rpc 'session.history' @{ sessionId = $SessionId; maxMessages = 50 }
+    $hist = Invoke-Rpc 'session.history' @{ sessionId = $SessionId; maxMessages = 500 }
     $reply = ''
+    $foundNewReply = $false
     foreach ($ev in $hist.value.events) {
+        # 快照成功时只处理严格晚于快照的新事件；快照失败时不设过滤，仅用于"显示"可用回复
+        if ($snapshotOk -and $null -ne $beforeSeq -and [long]$ev.event.seq -le $beforeSeq) { continue }
         if ($ev.event.type -eq 'assistant/message') {
             $msg = $ev.event.data.message
             $reply = ($msg.content | Where-Object { $_.type -eq 'text' } | ForEach-Object { $_.text }) -join ''
+            # 快照成功时，能走到这里的事件即证明是本次调用产生的新回复
+            if ($snapshotOk) { $foundNewReply = $true }
         }
     }
     Write-Host '===== 页面智能体的回复 ====='
     Write-Host $reply
+
+    # 自动回执（严格规则）：只有 ① 发送前快照成功 且 ② 存在严格大于快照最大 seq 的新 assistant/message
+    # 且 ③ 回复正文非空，才允许写入收件箱，且至多一条；否则跳过并给出清晰警告，绝不把历史旧回复写进收件箱。
+    if (-not $snapshotOk) {
+        if ($reply.Trim().Length -gt 0) {
+            Write-Host '[警告] 发送前历史快照失败，无法证明回复是本次新事件，已跳过自动回执（未写入收件箱）。' -ForegroundColor Yellow
+        }
+        else {
+            Write-Host '[警告] 发送前历史快照失败且未取得回复正文，已跳过自动回执。' -ForegroundColor Yellow
+        }
+    }
+    elseif (-not $foundNewReply -or $reply.Trim().Length -eq 0) {
+        Write-Host '[警告] 未找到可证明为本次调用产生的新回复正文，已跳过自动回执（未写入收件箱）。' -ForegroundColor Yellow
+    }
+    else {
+        Write-AutoReceipt -SessionId $SessionId -Reply $reply
+    }
 }
